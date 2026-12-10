@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<title>অটো গ্যারেজ ম্যানেজমেন্ট</title>
+<meta name="claude:search" content="অফলাইন অটো গ্যারেজ ম্যানেজমেন্ট অ্যাপ। গাড়ি প্রবেশ ও বের, ভাড়ার বিল, চার্জ, টাকা জমা, খরচ, রসিদ ও ব্যাকআপ। মোবাইলে হোম স্ক্রিনে যোগ করে চালানো যায়। Garage management, parking billing app in Bangla.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B2545">
+<style>
+:root{--navy:#0B2545;--bg:#F3F5F8;--card:#fff;--fg:#16202E;--muted:#5B6878;--line:#DDE3EA;--green:#1B8A4B;--red:#C62828;--chip:#E8EEF6;--acc:#13315C;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E141C;--card:#17202B;--fg:#E7ECF2;--muted:#9AA8B8;--line:#2A3644;--chip:#1F2B3A;--acc:#2E5C9A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E141C;--card:#17202B;--fg:#E7ECF2;--muted:#9AA8B8;--line:#2A3644;--chip:#1F2B3A;--acc:#2E5C9A;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 16px;font-weight:700;font-size:18px}
+header small{display:block;font-weight:400;opacity:.8;font-size:13px}
+main{padding:14px 14px 90px;max-width:640px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:10px 2px;font:inherit;font-size:13px}
+nav button.on{color:var(--acc);font-weight:700}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;min-width:0}
+.k{color:var(--muted);font-size:13px}.n{font-size:21px;font-weight:700}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;padding:12px;font:inherit;font-weight:600;margin:8px 0}
+.btn.s{background:var(--chip);color:var(--fg)}.btn.r{background:var(--red)}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 8px}
+label{font-size:13px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border:0}
+.chip{display:inline-block;background:var(--chip);border-radius:99px;padding:1px 10px;font-size:12px}
+.in{color:var(--green)}.due{color:var(--red)}
+.ov{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+h3{margin:0 0 8px;font-size:17px}
+#t{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#222;color:#fff;padding:8px 16px;border-radius:99px;z-index:20;display:none}
+.c{text-align:center}.pre{white-space:pre-wrap;font-family:inherit}
+</style></head><body>
+<div id="app"></div><div id="m"></div><div id="t"></div>
+<script>
+const K='garage_app_v1';let db=null,me=null,tab='home';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bn=n=>Number(n).toLocaleString('bn-BD',{maximumFractionDigits:2});
+const tk=n=>'৳ '+bn(n);
+const dt=t=>t?new Date(t).toLocaleString('bn-BD',{timeZone:'Asia/Dhaka',dateStyle:'short',timeStyle:'short'}):'—';
+const day=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Dhaka'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const val=i=>$('#'+i).value.trim();
+const num=i=>Math.max(0,parseFloat(val(i))||0);
+const car=id=>db.cars.find(c=>c.id==id);
+const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
+function toast(m){const t=$('#t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function load(){try{db=JSON.parse(localStorage.getItem(K))}catch(e){db=null}}
+function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){toast('সংরক্ষণ করা যায়নি')}}
+async function hash(p,s){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(s),iterations:100000,hash:'SHA-256'},k,256);
+return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const modal=h=>{$('#m').innerHTML=h?`<div class="ov"><div class="sheet">${h}<button class="btn s" onclick="modal()">বন্ধ করুন</button></div></div>`:''};
+const field=(id,l,t='text',x='')=>`<label>${l}</label><input id="${id}" type="${t}" ${x}>`;
+
+/* হিসাব */
+function billFor(c,a,b){const h=Math.max(1,Math.ceil((b-a)/36e5));
+return c.type=='hourly'?h*c.rate:c.type=='daily'?Math.ceil(h/24)*c.rate:0}
+function T(id){const g=sum(db.stays.filter(s=>s.cid==id&&s.out),s=>s.bill)+sum(db.months.filter(m=>m.cid==id),m=>m.amt);
+const c=sum(db.charges.filter(x=>x.cid==id),x=>x.q*x.p);
+const pg=sum(db.pays.filter(p=>p.cid==id),p=>p.g),pc=sum(db.pays.filter(p=>p.cid==id),p=>p.c);
+return{g,c,pg,pc,dg:g-pg,dc:c-pc,due:g+c-pg-pc}}
+const open=id=>db.stays.find(s=>s.cid==id&&!s.out);
+const dur=ms=>{const h=Math.floor(ms/36e5);return `${bn(Math.floor(h/24))} দিন ${bn(h%24)} ঘণ্টা`};
+const typeName={hourly:'ঘণ্টাভিত্তিক',daily:'দৈনিক',monthly:'মাসিক'};
+
+/* শুরু */
+function render(){
+if(!db)return $('#app').innerHTML=`<main><div class="box"><h3>প্রথম সেটআপ</h3>
+${field('gn','গ্যারেজের নাম')}${field('un','অ্যাডমিন ইউজারনেম')}${field('pw','পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর)','password')}
+<button class="btn" onclick="setup()">শুরু করুন</button></div></main>`;
+if(!me)return $('#app').innerHTML=`<header>${esc(db.garage)}</header><main><div class="box"><h3>লগইন</h3>
+${field('un','ইউজারনেম')}${field('pw','পাসওয়ার্ড','password')}<button class="btn" onclick="login()">প্রবেশ করুন</button></div></main>`;
+const tabs=[['home','হোম'],['cars','গাড়ি'],['gar','গ্যারেজ'],['acc','হিসাব'],['more','আরও']];
+$('#app').innerHTML=`<header>${esc(db.garage)}<small>${esc(me.u)} · ${me.role=='admin'?'অ্যাডমিন':'কর্মচারী'}</small></header>
+<main>${views[tab]()}</main><nav>${tabs.map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</nav>`}
+const go=t=>{tab=t;render();scrollTo(0,0)};
+async function setup(){const g=val('gn'),u=val('un'),p=$('#pw').value;
+if(!g||!u||p.length<4)return toast('সব ঘর পূরণ করুন');
+const s=uid();db={garage:g,users:[{u,s,h:await hash(p,s),role:'admin'}],cars:[],stays:[],charges:[],pays:[],exps:[],months:[],seq:0};
+save();me=db.users[0];render()}
+async function login(){const u=val('un'),p=$('#pw').value,x=db.users.find(y=>y.u==u);
+if(!x||await hash(p,x.s)!=x.h)return toast('ইউজারনেম বা পাসওয়ার্ড ভুল');me=x;tab='home';render()}
+
+/* স্ক্রিন */
+const views={
+home(){const d=day(Date.now());
+const inc=sum(db.pays.filter(p=>day(p.t)==d),p=>p.g+p.c),ex=sum(db.exps.filter(e=>day(e.t)==d),e=>e.a);
+const now=db.stays.filter(s=>!s.out).length,ein=db.stays.filter(s=>day(s.in)==d).length,eout=db.stays.filter(s=>s.out&&day(s.out)==d).length;
+const paid=sum(db.pays,p=>p.g+p.c),due=sum(db.cars,c=>T(c.id).due);
+return `<p class="k">${new Date().toLocaleDateString('bn-BD',{timeZone:'Asia/Dhaka',dateStyle:'full'})}</p><div class="g">
+<div class="box"><div class="k">আজকের আয়</div><div class="n">${tk(inc)}</div></div>
+<div class="box"><div class="k">আজকের খরচ</div><div class="n">${tk(ex)}</div></div>
+<div class="box"><div class="k">গ্যারেজে আছে</div><div class="n">${bn(now)}</div></div>
+<div class="box"><div class="k">আজ প্রবেশ / বের</div><div class="n">${bn(ein)} / ${bn(eout)}</div></div>
+<div class="box"><div class="k">মোট জমা</div><div class="n">${tk(paid)}</div></div>
+<div class="box"><div class="k">মোট বকেয়া</div><div class="n due">${tk(due)}</div></div></div>
+<button class="btn" onclick="enterUI()">↘ গাড়ি প্রবেশ</button>
+<button class="btn" onclick="go('gar')">↗ গাড়ি বের করা</button>
+<button class="btn s" onclick="chargeUI()">⚡ চার্জ এন্ট্রি</button>
+<button class="btn s" onclick="payUI()">৳ টাকা জমা</button>
+<button class="btn s" onclick="expUI()">− খরচ এন্ট্রি</button>`},
+cars(){return `<button class="btn" onclick="carUI()">+ নতুন গাড়ি যোগ করুন</button>
+<input id="q" placeholder="গাড়ির নম্বর বা মালিক খুঁজুন" oninput="list()"><div id="cl">${carList('')}</div>`},
+gar(){const st=db.stays.filter(s=>!s.out);
+return `<button class="btn" onclick="enterUI()">↘ নতুন গাড়ি প্রবেশ</button>`+(st.length?st.map(s=>{const c=car(s.cid);
+return `<div class="box"><b>${esc(c.reg)}</b> <span class="chip in">গ্যারেজে</span><div class="k">${esc(c.owner)} · প্রবেশ ${dt(s.in)}</div>
+<div>অবস্থান ${dur(Date.now()-s.in)} · এখন বিল ${tk(billFor(c,s.in,Date.now()))}</div>
+<button class="btn s" onclick="exitUI('${s.id}')">↗ বের করা ও সত্যায়ন</button></div>`}).join(''):'<p class="c k">এখন গ্যারেজে কোনো গাড়ি নেই</p>')},
+acc(){const d=day(Date.now());const ps=db.pays.filter(p=>day(p.t)==d),es=db.exps.filter(e=>day(e.t)==d);
+const i=sum(ps,p=>p.g+p.c),e=sum(es,x=>x.a);
+return `<div class="box"><h3>আজকের হিসাব</h3><div class="row"><span>আয়</span><b>${tk(i)}</b></div><div class="row"><span>খরচ</span><b>${tk(e)}</b></div>
+<div class="row"><span>লাভ / ক্ষতি</span><b class="${i-e<0?'due':'in'}">${tk(i-e)}</b></div></div>
+<button class="btn" onclick="payUI()">৳ টাকা জমা</button><button class="btn s" onclick="expUI()">− খরচ এন্ট্রি</button>
+<div class="box"><h3>আজকের জমা</h3>${ps.map(p=>`<div class="row" onclick="receipt('${p.id}')"><span>${esc(p.no)} · ${esc(car(p.cid)?.reg||'')}</span><b>${tk(p.g+p.c)}</b></div>`).join('')||'<span class="k">নেই</span>'}</div>
+<div class="box"><h3>আজকের খরচ</h3>${es.map(x=>`<div class="row"><span>${esc(x.cat)} ${esc(x.note)}</span><b>${tk(x.a)}</b></div>`).join('')||'<span class="k">নেই</span>'}</div>`},
+more(){const ad=me.role=='admin';
+return `${ad?`<button class="btn s" onclick="monthUI()">মাসিক ভাড়ার বিল তৈরি</button><button class="btn s" onclick="userUI()">কর্মচারী যোগ করুন</button>
+<button class="btn s" onclick="backupUI()">ব্যাকআপ ও রিস্টোর</button>`:''}
+<button class="btn r" onclick="me=null;render()">লগআউট</button>
+<p class="k c">সব তথ্য শুধু এই ফোনে সংরক্ষিত থাকে। নিয়মিত ব্যাকআপ রাখুন।</p>`}};
+function carList(q){q=q.toLowerCase();const l=db.cars.filter(c=>(c.reg+c.owner).toLowerCase().includes(q));
+return l.map(c=>{const t=T(c.id);return `<div class="box" onclick="profile('${c.id}')"><b>${esc(c.reg)}</b> ${open(c.id)?'<span class="chip in">গ্যারেজে</span>':''}
+<div class="k">${esc(c.owner)} · ${esc(c.mobile)}</div><div>বকেয়া <b class="${t.due>0?'due':''}">${tk(t.due)}</b></div></div>`}).join('')||'<p class="c k">কোনো গাড়ি নেই</p>'}
+const list=()=>$('#cl').innerHTML=carList($('#q').value);
+
+/* ফর্ম ও কাজ */
+function carUI(){modal(`<h3>নতুন গাড়ি</h3>${field('r','গাড়ির নম্বর')}${field('o','মালিকের নাম')}${field('mo','মোবাইল','tel')}
+<label>ভাড়ার ধরন</label><select id="ty"><option value="hourly">ঘণ্টাভিত্তিক</option><option value="daily">দৈনিক</option><option value="monthly">মাসিক</option></select>
+${field('ra','ভাড়ার হার (৳)','number')}<button class="btn" onclick="addCar()">সংরক্ষণ</button>`)}
+function addCar(){const reg=val('r');if(!reg||!val('o'))return toast('নম্বর ও মালিকের নাম দিন');
+if(db.cars.some(c=>c.reg.toLowerCase()==reg.toLowerCase()))return toast('এই নম্বর আগে থেকেই আছে');
+db.cars.push({id:uid(),reg,owner:val('o'),mobile:val('mo'),type:val('ty'),rate:num('ra')});save();modal();render();toast('গাড়ি যোগ হয়েছে')}
+const carOpts=f=>db.cars.filter(f||(()=>true)).map(c=>`<option value="${c.id}">${esc(c.reg)} — ${esc(c.owner)}</option>`).join('');
+function enterUI(c){const l=carOpts(x=>!open(x.id));if(!l)return toast('প্রবেশের জন্য কোনো গাড়ি নেই; আগে গাড়ি যোগ করুন');
+modal(`<h3>গাড়ি প্রবেশ</h3><label>গাড়ি</label><select id="c">${l}</select><p class="k">প্রবেশের সময়: ${dt(Date.now())} (স্বয়ংক্রিয়)</p>
+<button class="btn" onclick="enter()">প্রবেশ নিশ্চিত করুন</button>`)}
+function enter(){const id=val('c');if(open(id))return toast('গাড়িটি ইতিমধ্যে গ্যারেজে আছে');
+db.stays.push({id:uid(),cid:id,in:Date.now(),out:null,bill:0,by:me.u});save();modal();go('gar');toast('প্রবেশ সম্পন্ন')}
+function exitUI(sid){const s=db.stays.find(x=>x.id==sid),c=car(s.cid),b=billFor(c,s.in,Date.now()),t=T(c.id);
+modal(`<h3>বের করা ও সত্যায়ন — ${esc(c.reg)}</h3><div class="row"><span>অবস্থান</span><b>${dur(Date.now()-s.in)}</b></div>
+<div class="row"><span>এই অবস্থানের বিল</span><b>${tk(b)}</b></div><div class="row"><span>গ্যারেজ বকেয়া (আগের সহ)</span><b>${tk(t.dg+b)}</b></div>
+<div class="row"><span>চার্জ বকেয়া</span><b>${tk(t.dc)}</b></div><div class="row"><span>মোট বিল</span><b>${tk(t.dg+b+t.dc)}</b></div>
+${field('pg','এখন পরিশোধ — গ্যারেজ (৳)','number',`value="${Math.max(0,t.dg+b)}"`)}${field('pc','এখন পরিশোধ — চার্জ (৳)','number',`value="${Math.max(0,t.dc)}"`)}
+<button class="btn" onclick="doExit('${sid}')">সত্যায়ন করে বের করুন</button>`)}
+function doExit(sid){const s=db.stays.find(x=>x.id==sid),c=car(s.cid);s.out=Date.now();s.bill=billFor(c,s.in,s.out);
+const g=num('pg'),ch=num('pc');let id=null;if(g+ch>0)id=addPay(c.id,g,ch);save();modal();render();id?receipt(id):toast('বের করা হয়েছে')}
+function addPay(cid,g,c){const d=new Date();db.seq++;const no='TXN-'+day(d).replace(/-/g,'').slice(2)+'-'+String(db.seq).padStart(4,'0');
+const id=uid();db.pays.push({id,cid,g,c,t:Date.now(),no,by:me.u});return id}
+function chargeUI(cid){const l=carOpts();if(!l)return toast('আগে গাড়ি যোগ করুন');
+modal(`<h3>চার্জ এন্ট্রি</h3><label>গাড়ি</label><select id="c">${l}</select>${field('d','বিবরণ (যেমন: চার্জ ইউনিট)')}
+${field('q','সংখ্যা','number','value="1"')}${field('p','একক মূল্য (৳)','number')}<button class="btn" onclick="addCharge()">সংরক্ষণ</button>`);
+if(cid)$('#c').value=cid}
+function addCharge(){if(!val('d')||!num('p'))return toast('বিবরণ ও মূল্য দিন');
+db.charges.push({id:uid(),cid:val('c'),desc:val('d'),q:num('q')||1,p:num('p'),t:Date.now(),by:me.u});save();modal();render();toast('চার্জ যোগ হয়েছে')}
+function payUI(cid){const l=carOpts();if(!l)return toast('আগে গাড়ি যোগ করুন');
+modal(`<h3>টাকা জমা</h3><label>গাড়ি</label><select id="c" onchange="dueHint()">${l}</select><p id="h" class="k"></p>
+${field('pg','গ্যারেজ বাবদ (৳)','number')}${field('pc','চার্জ বাবদ (৳)','number')}<button class="btn" onclick="doPay()">জমা নিন ও রসিদ দিন</button>`);
+if(cid)$('#c').value=cid;dueHint()}
+function dueHint(){const t=T(val('c'));$('#h').innerHTML=`বকেয়া: গ্যারেজ ${tk(t.dg)} · চার্জ ${tk(t.dc)}`}
+function doPay(){const g=num('pg'),c=num('pc');if(g+c<=0)return toast('পরিমাণ দিন');const id=addPay(val('c'),g,c);save();modal();render();receipt(id)}
+function expUI(){modal(`<h3>খরচ এন্ট্রি</h3>${field('ct','বিভাগ (যেমন: বিদ্যুৎ, বেতন)')}${field('a','পরিমাণ (৳)','number')}${field('nt','মন্তব্য')}
+<button class="btn" onclick="addExp()">সংরক্ষণ</button>`)}
+function addExp(){if(!val('ct')||!num('a'))return toast('বিভাগ ও পরিমাণ দিন');
+db.exps.push({id:uid(),cat:val('ct'),a:num('a'),note:val('nt'),t:Date.now(),by:me.u});save();modal();render();toast('খরচ যোগ হয়েছে')}
+function profile(id){const c=car(id),t=T(id);
+const hist=db.stays.filter(s=>s.cid==id).reverse().map(s=>`<div class="row"><span>${dt(s.in)} → ${s.out?dt(s.out):'গ্যারেজে'}</span><b>${tk(s.bill)}</b></div>`).join('')||'<span class="k">ইতিহাস নেই</span>';
+modal(`<h3>${esc(c.reg)}</h3><p class="k">${esc(c.owner)} · ${esc(c.mobile)}<br>${typeName[c.type]} · ${tk(c.rate)}</p>
+<div class="row"><span>গ্যারেজ বিল / জমা</span><b>${tk(t.g)} / ${tk(t.pg)}</b></div><div class="row"><span>চার্জ বিল / জমা</span><b>${tk(t.c)} / ${tk(t.pc)}</b></div>
+<div class="row"><span>মোট বকেয়া</span><b class="${t.due>0?'due':''}">${tk(t.due)}</b></div>
+<button class="btn s" onclick="chargeUI('${id}')">⚡ চার্জ যোগ</button><button class="btn s" onclick="payUI('${id}')">৳ টাকা জমা</button>
+<div class="box" style="margin-top:8px"><b>প্রবেশ-বের ইতিহাস</b>${hist}</div>`)}
+function receipt(pid){const p=db.pays.find(x=>x.id==pid),c=car(p.cid),t=T(c.id);
+const txt=`${db.garage}\nমানি রিসিট\nরসিদ নং: ${p.no}\nতারিখ: ${dt(p.t)}\nগাড়ি: ${c.reg} / ${c.owner}\nগ্যারেজ ভাড়া: ${tk(p.g)}\nচার্জ বিল: ${tk(p.c)}\nমোট জমা: ${tk(p.g+p.c)}\nঅবশিষ্ট বকেয়া: ${tk(t.due)}\nগ্রহণকারী: ${p.by}`;
+window._r=txt;modal(`<h3 class="c">রসিদ</h3><div class="box pre">${esc(txt)}</div><button class="btn" onclick="shareR()">↗ শেয়ার / কপি</button>`)}
+async function shareR(){try{if(navigator.share)return await navigator.share({text:_r});await navigator.clipboard.writeText(_r);toast('কপি হয়েছে')}catch(e){toast('শেয়ার করা যায়নি')}}
+function monthUI(){const m=day(Date.now()).slice(0,7),l=db.cars.filter(c=>c.type=='monthly'&&!db.months.some(x=>x.cid==c.id&&x.m==m));
+modal(`<h3>মাসিক ভাড়া — ${m}</h3>${l.length?`<p>${bn(l.length)}টি গাড়ির বিল তৈরি হবে (মোট ${tk(sum(l,c=>c.rate))})।</p><button class="btn" onclick="doMonth()">বিল তৈরি করুন</button>`:'<p class="k">এই মাসে বিল করার মতো গাড়ি নেই (একই গাড়ির একই মাসে দুইবার বিল হয় না)।</p>'}`)}
+function doMonth(){const m=day(Date.now()).slice(0,7);db.cars.filter(c=>c.type=='monthly'&&!db.months.some(x=>x.cid==c.id&&x.m==m)).forEach(c=>db.months.push({cid:c.id,m,amt:c.rate}));save();modal();render();toast('বিল তৈরি হয়েছে')}
+function userUI(){modal(`<h3>কর্মচারী যোগ</h3>${field('un','ইউজারনেম')}${field('pw','পাসওয়ার্ড','password')}<button class="btn" onclick="addUser()">যোগ করুন</button>`)}
+async function addUser(){const u=val('un'),p=$('#pw').value;if(!u||p.length<4||db.users.some(x=>x.u==u))return toast('তথ্য ঠিক নয় বা ইউজারনেম আছে');
+const s=uid();db.users.push({u,s,h:await hash(p,s),role:'staff'});save();modal();toast('কর্মচারী যোগ হয়েছে')}
+function backupUI(){modal(`<h3>ব্যাকআপ</h3><p class="k">নিচের লেখা কপি করে নিরাপদ জায়গায় (নোট, মেসেজ, ড্রাইভ) রাখুন।</p>
+<textarea id="bk" rows="5" readonly>${esc(JSON.stringify(db))}</textarea><button class="btn" onclick="navigator.clipboard.writeText($('#bk').value).then(()=>toast('কপি হয়েছে'),()=>{$('#bk').select();toast('লেখা বেছে নেওয়া হয়েছে, কপি করুন')})">কপি করুন</button>
+<h3>রিস্টোর</h3><textarea id="rs" rows="4" placeholder="ব্যাকআপের লেখা এখানে পেস্ট করুন"></textarea><button class="btn r" onclick="restore()">রিস্টোর (বর্তমান তথ্য বদলে যাবে)</button>`)}
+function restore(){try{const d=JSON.parse(val('rs'));if(!d.users||!d.cars)throw 0;db=d;save();me=null;modal();render();toast('রিস্টোর সম্পন্ন, আবার লগইন করুন')}catch(e){toast('ব্যাকআপের লেখাটি সঠিক নয়')}}
+load();render();
+</script></body></html>
